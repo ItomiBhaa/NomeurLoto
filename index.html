@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Loto de 1 à 90</title>
+<meta name="claude:search" content="Tirage de loto français de 1 à 90, sans doublon. Un bouton tire et annonce un numéro, la liste des numéros sortis s’affiche en dessous, et un bouton lance une nouvelle partie. Boulier et crieur de loto sur fond vert.">
+<style>
+:root{--fond:#14573f;--carte:#0f4632;--texte:#fdfbf3;--boule:#ffd23f;--encre:#1c1a12;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--fond);color:var(--texte);font-family:system-ui,sans-serif;text-align:center}
+main{max-width:30rem;margin:auto;padding:1rem}
+h1{font-size:1.4rem;margin:.2rem 0 1rem}
+#boule{width:min(65vw,15rem);aspect-ratio:1;margin:auto;border-radius:50%;background:var(--boule);display:grid;place-items:center}
+#num{width:68%;aspect-ratio:1;border-radius:50%;background:#fff;color:var(--encre);display:grid;place-items:center;font-size:min(25vw,6rem);font-weight:800;font-variant-numeric:tabular-nums}
+p{margin:.7rem 0}
+button{font:inherit;font-weight:700;border-radius:1rem;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tirer{width:100%;font-size:1.5rem;padding:1.1rem;border:0;background:var(--boule);color:var(--encre)}
+#tirer:disabled{opacity:.5}
+.outils{display:flex;gap:.6rem;margin-top:.7rem}
+.outils button{flex:1;padding:.7rem;background:none;color:var(--texte);border:2px solid #ffffff66}
+h2{font-size:1.05rem;margin:1.5rem 0 .6rem}
+#liste{list-style:none;padding:.6rem;margin:0;background:var(--carte);border-radius:1rem;display:grid;grid-template-columns:repeat(6,1fr);gap:.4rem;min-height:4rem}
+#liste li{aspect-ratio:1;border-radius:50%;background:#fff;color:var(--encre);display:grid;place-items:center;font-weight:700}
+#liste li:first-child{background:var(--boule)}
+</style>
+</head>
+<body>
+<main>
+<h1>Loto de 1 à 90</h1>
+<div id="boule"><div id="num" aria-live="assertive">?</div></div>
+<p id="info"></p>
+<button id="tirer">Tirer un numéro</button>
+<div class="outils">
+<button id="son"></button>
+<button id="nouveau">Nouvelle partie</button>
+</div>
+<h2>Numéros sortis (le plus récent en premier)</h2>
+<ul id="liste"></ul>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let sortis=[],son=true,confirme=null;
+try{
+  const s=JSON.parse(localStorage.getItem('loto'));
+  if(Array.isArray(s))sortis=s;
+}catch(e){}
+function afficher(){
+  $('num').textContent=sortis.length?sortis[sortis.length-1]:'?';
+  $('info').textContent=sortis.length+' sur 90 numéros sortis';
+  $('tirer').disabled=sortis.length>=90;
+  $('tirer').textContent=sortis.length>=90?'Tous les numéros sont sortis':'Tirer un numéro';
+  $('son').textContent=son?'Voix activée':'Voix coupée';
+  $('liste').replaceChildren(...[...sortis].reverse().map(n=>{
+    const li=document.createElement('li');li.textContent=n;return li;
+  }));
+  try{localStorage.setItem('loto',JSON.stringify(sortis))}catch(e){}
+}
+function dire(t){
+  if(!son||!window.speechSynthesis)return;
+  speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);
+  u.lang='fr-FR';u.rate=.85;
+  speechSynthesis.speak(u);
+}
+function annulerConfirmation(){
+  clearTimeout(confirme);confirme=null;
+  $('nouveau').textContent='Nouvelle partie';
+}
+$('tirer').onclick=()=>{
+  annulerConfirmation();
+  const reste=[];
+  for(let i=1;i<=90;i++)if(!sortis.includes(i))reste.push(i);
+  if(!reste.length)return;
+  const n=reste[Math.floor(Math.random()*reste.length)];
+  sortis.push(n);
+  afficher();
+  dire(String(n));
+};
+$('son').onclick=()=>{son=!son;if(!son&&window.speechSynthesis)speechSynthesis.cancel();afficher()};
+$('nouveau').onclick=()=>{
+  if(sortis.length&&!confirme){
+    $('nouveau').textContent='Confirmer l’effacement';
+    confirme=setTimeout(annulerConfirmation,3000);
+    return;
+  }
+  annulerConfirmation();
+  sortis=[];
+  if(window.speechSynthesis)speechSynthesis.cancel();
+  afficher();
+};
+afficher();
+</script>
+</body>
+</html>
